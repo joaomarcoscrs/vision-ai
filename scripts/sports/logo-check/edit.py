@@ -12,10 +12,12 @@ from broadcast import FPS, FRAMES, H, INK, W, badge, label, ramp, render, view
 from geometry import outlines
 from graphics import C, FG, Y, coords
 from paths import OUT
+from pose import pose
 
 HOLD = 42
+POSE = 2 * FPS
 RETURN = 21
-ADDED = HOLD + FRAMES + RETURN
+ADDED = HOLD + POSE + FRAMES + RETURN
 
 
 def encode(target, frames):
@@ -90,16 +92,11 @@ def insert(frozen, report):
     for n in range(HOLD):
         frame = Image.blend(frozen, boxes, ramp(0, 9, n))
         yield Image.blend(frame, marked, ramp(13, 28, n)).tobytes()
+    still = pose(report["ball_box"]).tobytes()
+    for _ in range(POSE):
+        yield still
     for n in range(FRAMES):
-        t = n / FPS
-        panel = render(t, source=True)
-        if n < 24:
-            # An upward wipe begins on the measured floor at the matching camera angle.
-            center = (H + 260) - (H + 520) * ramp(0, 24, n)
-            rows = np.clip((np.arange(H) - center + 240) / 480, 0, 1)
-            rows = rows * rows * (3 - 2 * rows)
-            matte = Image.fromarray(np.uint8(rows[:, None] * 255)).resize((W, H))
-            panel = Image.composite(panel, marked, matte)
+        panel = render(n / FPS)
         yield panel.tobytes()
     for n in range(RETURN):
         # End exactly on the source frame. The next decoded frame resumes the play.

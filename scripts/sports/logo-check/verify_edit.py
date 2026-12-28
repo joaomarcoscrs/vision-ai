@@ -9,7 +9,8 @@ import imageio_ffmpeg as ffmpeg
 import numpy as np
 
 from broadcast import FPS, H, W, view
-from edit import ADDED, HOLD
+from edit import ADDED, HOLD, POSE
+import trimesh
 from geometry import floor, mask
 from paths import OUT, ROOT
 
@@ -84,10 +85,37 @@ def main():
         check=True,
     )
     src, ns = samples(source, [0, 29, 30, 31, 59])
-    call = 30 + HOLD + 6 * FPS
+    subprocess.run(
+        [sys.executable, str(ROOT / "run.py"), "--pose"],
+        env=dict(os.environ, LOGO_CHECK_OUTPUT=str(TEST_DIR)),
+        check=True,
+    )
+    scene = trimesh.load_scene(TEST_DIR / "shot-pose.glb", process=False)
+    assert len(scene.geometry["SAM 3D Body"].vertices) == 18439
+    assert (
+        scene.geometry["Registered floor"].visual.material.baseColorTexture is not None
+    )
+    assert scene.geometry["Ball estimate"].bounds[0, 1] > 1
+    still = cv2.imread(str(TEST_DIR / "shot-pose.png"))[:, :, ::-1]
+    first = 31 + HOLD
+    last = first + POSE - 1
+    call = last + 1 + 6 * FPS
     dst, nd = samples(
         TEST_DIR / "logo-check-edit.mp4",
-        [0, 29, 30, 31, 61, call, 30 + ADDED, 31 + ADDED, 59 + ADDED],
+        [
+            0,
+            29,
+            30,
+            31,
+            61,
+            first,
+            last,
+            last + 1,
+            call,
+            30 + ADDED,
+            31 + ADDED,
+            59 + ADDED,
+        ],
     )
     assert ns == 60 and nd == ns + ADDED, (ns, nd)
     for a, b in [
@@ -101,10 +129,13 @@ def main():
     ]:
         assert cv2.absdiff(src[a], dst[b]).mean() < 6, (a, b)
     assert cv2.absdiff(src[30], dst[61]).mean() > 2
+    for index in [first, last]:
+        assert cv2.absdiff(still, dst[index]).mean() < 5
+    assert cv2.absdiff(still, dst[last + 1]).mean() > 20
     r, g, b = dst[call][300:960].transpose(2, 0, 1)
     assert ((r < 125) & (g > 205) & (b < 200)).sum() > 26000
     print(
-        f"Edit OK. Decoded {nd} frames. Freeze, overlays, overlap and resume verified."
+        f"Edit OK. Decoded {nd} frames. Freeze, overlays, pose, overlap and resume verified."
     )
 
 

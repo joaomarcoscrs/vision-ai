@@ -2,9 +2,10 @@
 
     uv run --frozen python run.py               # Open outputs/var-review.html
     uv run --frozen python run.py --replay      # Full-screen floor replay
-    uv run --frozen python run.py --video local/play.mp4 --at 5.50
+    uv run --frozen python run.py --pose        # SAM 3D Body still
+    uv run --frozen python run.py --video local/play.mp4 --at 5.566667
 
-Replace 5.50 with the time in seconds of the matching foot plant in your 4:5
+Replace 5.566667 with the time in seconds of the matching foot plant in your 4:5
 clip. The clip editor uses the stored predictions for this specific play.
 """
 
@@ -39,6 +40,11 @@ def main():
     mode.add_argument(
         "--still", action="store_true", help="Only write the report and PNG"
     )
+    mode.add_argument(
+        "--pose",
+        action="store_true",
+        help="Render outputs/shot-pose.png and shot-pose.glb",
+    )
     args = parser.parse_args()
     if (args.video is None) != (args.at is None):
         parser.error("Specify --video and --at together")
@@ -63,6 +69,14 @@ def main():
     ).get("box")
     (OUT / "result.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2), flush=True)
+    if args.pose:
+        from pose import export_scene, pose
+
+        target = OUT / "shot-pose.png"
+        pose(report["ball_box"]).save(target)
+        export_scene(target.with_suffix(".glb"), report["ball_box"])
+        print("Saved", target, "and", target.with_suffix(".glb"))
+        return
     if args.video or args.replay:
         from edit import export
 

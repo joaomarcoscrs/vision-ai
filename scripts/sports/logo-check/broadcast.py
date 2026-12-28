@@ -204,13 +204,17 @@ def badge(im, x, y, s, accent=AQUA):
     label(im, s, x + 15, y + 22, 23, color=accent)
 
 
-def overlay(im, t, tilt, project):
+def masthead(im):
     draw = ImageDraw.Draw(im)
     for i in range(3):
         x = 53 + i * 16
         draw.polygon([(x, 64), (x + 11, 64), (x + 2, 99), (x - 9, 99)], fill=Y)
     label(im, "COURT VISION", 115, 81, 37, "main")
     label(im, "LOGO CHECK    /    15", W - 52, 82, 24, anchor="rm")
+
+
+def overlay(im, t, tilt, project):
+    masthead(im)
     if 2.4 < t < 4.7:
         alpha = ramp(2.4, 2.85, t) * (1 - ramp(4.04, 4.7, t))
         hud = im.copy()

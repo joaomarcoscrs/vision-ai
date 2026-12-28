@@ -30,19 +30,34 @@ The default run uses the recorded RF-DETR boxes, SAM 3D Body mesh and registered
 
 The reference run finds **157 of 434 registered S pixel centers** inside the projected right foot and zero inside the left. Each sample is a pixel in the source image. The ratio does not measure the fraction of the foot on the paint. `verify.py` checks the camera round trip, a displaced foot with zero hits, the measured counts, the PNG, the embedded movie and all 330 decoded frames. Codecs and rasterization can differ across platforms, so the test compares content rather than file hashes.
 
+## Inspect the 3D pose
+
+Run `uv run --frozen python run.py --pose` to render [this still](pose-preview.jpg) and export the scene. Open **outputs/shot-pose.png** for the broadcast graphic or import **outputs/shot-pose.glb** into Blender. The GLB contains a body, an estimated ball and a textured court as separate objects. The overlay labels, lighting and basketball seams appear only in the PNG.
+
+[pose.py](pose.py) shades the 18,439 vertices of the saved SAM 3D Body prediction on CPU. The right foot and court use the same coordinates as the overhead check. The cyan outline is expanded for visibility. The ball is an illustration along the ray through the RF-DETR box center, set slightly behind the estimated hands. Neither the outline nor the ball affects the call.
+
 ## Edit a local clip
 
 The standalone `--replay` command renders a 7.5-second full-screen diagram. To cut into the play itself, place your matching 4:5 copy in the ignored `local/` directory. Find the **last planted frame before takeoff**, when the ball is near the face and the right foot is on the letter. Use its timestamp in seconds in place of the example value below.
 
 ```sh
-uv run --frozen python run.py --video local/play.mp4 --at 5.50
+uv run --frozen python run.py --video local/play.mp4 --at 5.566667
 ```
 
-Open **outputs/logo-check-edit.mp4**. The editor plays your footage, freezes the selected frame, draws the saved RF-DETR boxes and projected outlines, then moves the virtual camera over the court. The green highlight marks the estimated intersection. The edit resumes at the next frame. The insert adds 9.6 seconds. Output is silent H.264, 1080 × 1350 at 30 fps. Your input stays untouched.
+Open **outputs/logo-check-edit.mp4**. The example timestamp selects frame 167 at 30 fps, counting from zero. The editor inserts 11.6 seconds and resumes playback at the next frame.
+
+| Time after freeze | View |
+| --- | --- |
+| 0–1.4 s | Saved RF-DETR boxes and projected outlines on the selected frame |
+| 1.4–3.4 s | A static SAM 3D Body reconstruction with the right foot marked |
+| 3.4–10.9 s | Moving overhead view of the floor diagram, with estimated overlap in green |
+| 10.9–11.6 s | Transition back to the original frame |
+
+Output is silent H.264, 1080 × 1350 at 30 fps. Your input stays untouched.
 
 **Alignment matters.** This uses the saved predictions for one shot. The timestamp is relative to your copy and the camera framing must match the original 4:5 view. The script checks the aspect ratio. Inspect the boxes at the freeze to confirm the timing and crop. A new angle requires new predictions and registration.
 
-To test the transition without the game clip, run `uv run --frozen python verify_edit.py`. It builds a moving test pattern under `outputs/timing-test/`, checks camera alignment, then decodes the edited MP4 to verify the pause, annotations, highlight and return.
+To test the transition without the game clip, run `uv run --frozen python verify_edit.py`. It builds a moving test pattern under `outputs/timing-test/`, checks camera alignment, then decodes the edited MP4 to verify the pause, annotations, static pose, highlight and return. The test also reloads the exported GLB and checks its components.
 
 ## Run through Roboflow Workflows
 
