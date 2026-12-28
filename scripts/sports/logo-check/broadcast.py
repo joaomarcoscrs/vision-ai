@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from geometry import (
+    V,
     CALL,
     INSIDE,
     angle,
@@ -19,7 +20,20 @@ from geometry import (
     outlines,
     reproject,
 )
-from graphics import C, FG, G, Y, S, coords, floorboards, rgb, texture, font, checkmark
+from graphics import (
+    C,
+    FG,
+    G,
+    Y,
+    S,
+    coords,
+    floorboards,
+    rgb,
+    texture,
+    font,
+    checkmark,
+    projection,
+)
 
 W, H, FPS = 1080, 1350, 30
 FRAMES = 225
@@ -44,7 +58,37 @@ def mix(a, b, t):
     return a + (b - a) * t
 
 
-def view(t, source=False):
+POSE_YAW = 0.08
+POSE_TILT = 1.12
+
+
+@lru_cache(maxsize=1)
+def pose_camera():
+    """Shared orthographic framing for the still and the start of the floor move."""
+    _, mat = projection(W, H, 1, tilt=POSE_TILT, yaw=POSE_YAW)
+    verts = V @ mat.T
+    scale = 822 / np.ptp(verts[:, 1])
+    offset = np.array(
+        [
+            W / 2 - (verts[:, 0].min() + verts[:, 0].max()) * scale / 2,
+            977 - verts[:, 1].max() * scale,
+            0,
+        ]
+    )
+    return mat, scale, offset
+
+
+@lru_cache(maxsize=1)
+def backdrop():
+    y, x = np.mgrid[:H, :W].astype(np.float32)
+    light = np.exp(-(((x - 520) / 500) ** 2) - ((y - 450) / 410) ** 2)
+    wall = np.float32([7, 14, 26]) + light[:, :, None] * np.float32([11, 34, 50])
+    strength = np.exp(-(((y - 905) / 205) ** 2) - ((x - W / 2) / 730) ** 2)
+    strength *= np.clip((1100 - y) / 125, 0, 1)
+    return wall, strength[:, :, None]
+
+
+def view(t, source=False, *, from_pose=False):
     """Perspective camera around the fitted floor, starting at broadcast calibration."""
     move = ramp(0.35, 4.25, t)
     up = ramp(0.12, 2.10, t)
@@ -52,6 +96,10 @@ def view(t, source=False):
     anchor = mix(MID, FOCUS + [-0.050, -0.007, 0.0], detail)
     tilt = mix(angle if source else 0.51, np.pi / 2, move)
     yaw = -0.53 * math.sin(move * math.pi)
+    if from_pose:
+        up = ramp(0, 1.78, t)
+        tilt = mix(np.pi / 2 - POSE_TILT, np.pi / 2, move)
+        yaw += POSE_YAW * (1 - up)
     co, si = np.cos(yaw), np.sin(yaw)
     right = np.array([co, -si, 0])
     towards = np.array([si, co, 0])
@@ -62,12 +110,13 @@ def view(t, source=False):
     # Ease from a perspective view into an orthographic measurement.
     k = (1 - move) / DIST
     base = BASE if source else 1390
+    start = UV0 * (W / 408) if source else np.array([W * 0.5, 690.0])
+    if from_pose:
+        mat, base, offset = pose_camera()
+        start = ((MID @ mat.T) * base + offset)[:2]
+        k = 0
     scale = base * (1460 / base) ** up * (1760 / 1460) ** move * (2660 / 1760) ** detail
-    center = mix(
-        UV0 * (W / 408) if source else np.array([W * 0.5, 690.0]),
-        np.array([W * 0.5, 641.0]),
-        up,
-    )
+    center = mix(start, np.array([W * 0.5, 641.0]), up)
     center[1] -= 21 * detail
 
     def screen(pts):
@@ -183,7 +232,7 @@ def paint_feet(scene, project, t, green, source):
         if drop < 1:
             draw_outline(shaded, ground, reveal, INK, 3)
             for a, b in zip(ground[::5], raised[::5]):
-                if reveal > 0.66:
+                if reveal > 0.66 and lift * (1 - drop) > 0.02:
                     line(shaded, a, b, INK, 3)
                     line(shaded, a, b, C, 1)
         draw_outline(shaded, raised, reveal, INK, 11)
@@ -288,8 +337,8 @@ def overlay(im, t, tilt, project):
     return im
 
 
-def render(t, source=False):
-    project, tilt = view(t, source)
+def render(t, source=False, *, from_pose=False):
+    project, tilt = view(t, source, from_pose=from_pose)
     boards, paint, hit, grid, corners, ground = court()
     transform = cv2.getPerspectiveTransform(corners, np.float32(project(ground)))
     tex = cv2.warpPerspective(boards, transform, (W, H), borderMode=cv2.BORDER_REFLECT)
@@ -299,12 +348,31 @@ def render(t, source=False):
     light, shade = lighting()
     scene = np.uint8(np.clip(tex * light, 0, 255))
     opacity = ramp(0.08, 0.92, t) * (1 - 0.72 * ramp(4.3, 5.3, t))
+    if from_pose:
+        opacity = 0.876 * (1 - 0.72 * ramp(4.3, 5.3, t))
     if opacity:
         lines = cv2.warpPerspective(grid, transform, (W, H))
         scene = tint(
             scene, lines[:, :, None].astype(np.float32) * (0.56 * opacity / 255), FG
         )
     green = cv2.warpPerspective(hit, transform, (W, H)) if t > 5.29 else None
+    if from_pose:
+        # Open the pool of light as the floor moves up. Keep the contours visible.
+        scene = tint(scene, shade, INK)
+        if t < 1.62:
+            wall, strength = backdrop()
+            initial = (
+                wall * (1 - strength)
+                + tint(tex, lines[:, :, None].astype(np.float32) / 520, (240, 255, 255))
+                * strength
+            )
+            scene = tint(scene, 1 - ramp(0, 1.62, t), initial)
+        return overlay(
+            Image.fromarray(paint_feet(scene, project, t, green, True)),
+            t,
+            tilt,
+            project,
+        )
     scene = paint_feet(scene, project, t, green, source)
     if source:
         # The initial principal point puts the contact patch low in the shot.

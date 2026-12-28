@@ -48,16 +48,16 @@ Open **outputs/logo-check-edit.mp4**. The example timestamp selects frame 167 at
 
 | Time after freeze | View |
 | --- | --- |
-| 0–1.4 s | Saved RF-DETR boxes and projected outlines on the selected frame |
-| 1.4–3.4 s | A static SAM 3D Body reconstruction with the right foot marked |
-| 3.4–10.9 s | Moving overhead view of the floor diagram, with estimated overlap in green |
-| 10.9–11.6 s | Transition back to the original frame |
+| 0–1.1 s | Saved RF-DETR boxes and projected outlines on the selected frame |
+| 1.1–3.2 s | Diagonal wipe to the static SAM 3D Body pose and marked right foot |
+| 3.2–10.9 s | The floor starts at the same scale and angle as the pose, then moves overhead to show the estimated overlap in green |
+| 10.9–11.6 s | Reverse wipe back to the original frame |
 
 Output is silent H.264, 1080 × 1350 at 30 fps. Your input stays untouched.
 
 **Alignment matters.** This uses the saved predictions for one shot. The timestamp is relative to your copy and the camera framing must match the original 4:5 view. The script checks the aspect ratio. Inspect the boxes at the freeze to confirm the timing and crop. A new angle requires new predictions and registration.
 
-To test the transition without the game clip, run `uv run --frozen python verify_edit.py`. It builds a moving test pattern under `outputs/timing-test/`, checks camera alignment, then decodes the edited MP4 to verify the pause, annotations, static pose, highlight and return. The test also reloads the exported GLB and checks its components.
+To test the transition without the game clip, run `uv run --frozen python verify_edit.py`. It builds a moving test pattern under `outputs/timing-test/`, checks camera alignment, then decodes the edited MP4 to verify the pause, annotations, static pose, highlight and return. It checks that both views project the same points onto the floor and measures consecutive frame differences across all three transitions. The test also reloads the exported GLB and checks its components.
 
 ## Run through Roboflow Workflows
 

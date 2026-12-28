@@ -3,21 +3,23 @@
 from pathlib import Path
 import tempfile
 
-import cv2
 import imageio_ffmpeg as ffmpeg
 import numpy as np
 from PIL import Image, ImageDraw
 
 from broadcast import FPS, FRAMES, H, INK, W, badge, label, ramp, render, view
 from geometry import outlines
-from graphics import C, FG, Y, coords
+from graphics import C, FG, Y, coords, rgb
 from paths import OUT
 from pose import pose
 
-HOLD = 42
-POSE = 2 * FPS
-RETURN = 21
-ADDED = HOLD + POSE + FRAMES + RETURN
+HOLD = 33
+WIPE = 20
+POSE = 42
+MATCH = 14
+# Keep the original 11.6-second insert and spend the remaining frames on the court move.
+ADDED = round(11.6 * FPS)
+FLOOR_FRAMES = ADDED - HOLD - 2 * WIPE - POSE
 
 
 def encode(target, frames):
@@ -86,27 +88,73 @@ def contact(im):
     return image
 
 
+def wipe(before, after, returning=False):
+    """A shutter in the same slant as the Court Vision mark. Both plates stay fixed."""
+    # Precompute the entire stripe with feathered edges, then translate the matte.
+    y, x = np.ogrid[:H, :W]
+    axis = x + np.rint(y * 9 / 35).astype(int)
+    extent = axis.max()
+    if returning:
+        axis = extent - axis
+    distance = np.arange(-extent - 240, extent + 241, dtype=np.float32)
+
+    def edge(at, width):
+        a = np.clip(0.5 + (distance - at) / width, 0, 1)
+        return a * a * (3 - 2 * a)
+
+    def stripe(a, b, soft):
+        return edge(a, soft) - edge(b, soft)
+
+    navy = stripe(-78, 87, 72)
+    gold = stripe(41, 90, 36) * navy
+    accent = stripe(-120, -107, 24) + stripe(-103, -95, 19)
+    accent *= 1 - navy
+    opacity = navy + accent
+    colors = (
+        (navy - gold)[:, None] * rgb(INK)
+        + gold[:, None] * rgb(Y)
+        + accent[:, None] * rgb(C)
+    )
+    colors = np.float32(colors)
+    left, right = np.asarray(before), np.asarray(after)
+    for i in range(1, WIPE + 1):
+        u = i / (WIPE + 1)
+        pos = round(-182 + (extent + 364) * (0.74 * u + 0.26 * u * u * (3 - 2 * u)))
+        idx = axis - pos + extent + 240
+        plate = np.where((axis < pos)[:, :, None], right, left)
+        yield np.uint8(plate * (1 - opacity[idx, None]) + colors[idx]).tobytes()
+
+
+def floor_match(still, floor, u):
+    """Dissolve aligned stills, dipping the caption to ink between titles."""
+    frame = Image.blend(still, floor, ramp(0, 1, u))
+    # Do not show two titles at once. Leave the masthead in place.
+    bounds = (0, 1024, W, H)
+    caption = Image.new("RGB", (W, H - bounds[1]), INK)
+    layer = still if u < 0.5 else floor
+    amount = 1 - ramp(0, 0.48, u) if u < 0.5 else ramp(0.52, 1, u)
+    frame.paste(Image.blend(caption, layer.crop(bounds), amount), bounds)
+    return frame
+
+
 def insert(frozen, report):
     boxes = annotations(frozen, report)
     marked = contact(boxes)
     for n in range(HOLD):
         frame = Image.blend(frozen, boxes, ramp(0, 9, n))
         yield Image.blend(frame, marked, ramp(13, 28, n)).tobytes()
-    still = pose(report["ball_box"]).tobytes()
+    still = pose(report["ball_box"])
+    yield from wipe(marked, still)
+    held = still.tobytes()
     for _ in range(POSE):
-        yield still
-    for n in range(FRAMES):
-        panel = render(n / FPS)
+        yield held
+    for n in range(FLOOR_FRAMES):
+        t = n * (FRAMES - 1) / ((FLOOR_FRAMES - 1) * FPS)
+        panel = render(t, from_pose=True)
+        if n < MATCH:
+            panel = floor_match(still, panel, (n + 1) / (MATCH + 1))
         yield panel.tobytes()
-    for n in range(RETURN):
-        # End exactly on the source frame. The next decoded frame resumes the play.
-        progress = ramp(0, RETURN - 1, n)
-        soft = Image.blend(panel, frozen, progress)
-        a = np.asarray(soft)
-        blur = np.sin(progress * np.pi)
-        if blur > 0.001:
-            a = cv2.GaussianBlur(a, (0, 0), 9 * blur)
-        yield a.tobytes()
+    yield from wipe(panel, frozen, returning=True)
 
 
 def read_video(path, at, report):

@@ -5,9 +5,22 @@ import numpy as np
 from PIL import Image, ImageDraw
 import trimesh
 
-from broadcast import AQUA, GREY, H, INK, W, badge, court, label, masthead, tint
+from broadcast import (
+    AQUA,
+    GREY,
+    H,
+    INK,
+    W,
+    badge,
+    court,
+    label,
+    masthead,
+    tint,
+    backdrop,
+    pose_camera,
+)
 from geometry import B, V, cam, f, foc, keys, outlines, world
-from graphics import coords, projection
+from graphics import coords
 
 
 def surface(points, faces, normals, canvas):
@@ -118,25 +131,13 @@ def stage(screen):
     wood = tint(
         wood, ((near / 335 + cv2.resize(far, (W, H)) / 760).clip(0, 1))[:, :, None], INK
     )
-    y, x = np.mgrid[:H, :W].astype(np.float32)
-    light = np.exp(-(((x - 520) / 500) ** 2) - ((y - 450) / 410) ** 2)
-    wall = np.float32([7, 14, 26]) + light[:, :, None] * np.float32([11, 34, 50])
-    strength = np.exp(-(((y - 905) / 205) ** 2) - ((x - W / 2) / 730) ** 2)
-    strength *= np.clip((1100 - y) / 125, 0, 1)
-    return np.uint8(wall * (1 - strength[:, :, None]) + wood * strength[:, :, None])
+    wall, strength = backdrop()
+    return np.uint8(wall * (1 - strength) + wood * strength)
 
 
-def pose(box, yaw=0.08, tilt=1.12):
-    _, mat = projection(W, H, 1, tilt=tilt, yaw=yaw)
+def pose(box):
+    mat, scale, offset = pose_camera()
     verts = V @ mat.T
-    scale = 822 / np.ptp(verts[:, 1])
-    offset = np.array(
-        [
-            W / 2 - (verts[:, 0].min() + verts[:, 0].max()) * scale / 2,
-            977 - verts[:, 1].max() * scale,
-            0,
-        ]
-    )
 
     def screen(p):
         return (p @ mat[:2, :2].T) * scale + offset[:2]

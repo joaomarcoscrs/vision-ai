@@ -8,10 +8,10 @@ import cv2
 import imageio_ffmpeg as ffmpeg
 import numpy as np
 
-from broadcast import FPS, H, W, view
-from edit import ADDED, HOLD, POSE
+from broadcast import FPS, FRAMES, H, W, pose_camera, view
+from edit import ADDED, FLOOR_FRAMES, HOLD, MATCH, POSE, WIPE
 import trimesh
-from geometry import floor, mask
+from geometry import floor, mask, outlines
 from paths import OUT, ROOT
 
 TEST_DIR = OUT / "timing-test"
@@ -73,6 +73,13 @@ def main():
     # Validate camera agreement for every registered paint sample before the tilt.
     project, _ = view(0, source=True)
     assert np.allclose(project(floor(mask)), mask * W / 408, atol=0.001)
+    # Both views start with the same floor transform, including both foot contours.
+    mat, scale, offset = pose_camera()
+    project, _ = view(0, from_pose=True)
+    points = np.vstack([floor(mask)[:, :2], *outlines])
+    assert np.allclose(
+        project(points), points @ mat[:2, :2].T * scale + offset[:2], atol=0.001
+    )
     source = TEST_DIR / "timing-test.mp4"
     fixture(source)
     command = [sys.executable, str(ROOT / "run.py"), "--video", str(source)]
@@ -97,9 +104,15 @@ def main():
     )
     assert scene.geometry["Ball estimate"].bounds[0, 1] > 1
     still = cv2.imread(str(TEST_DIR / "shot-pose.png"))[:, :, ::-1]
-    first = 31 + HOLD
+    first = 31 + HOLD + WIPE
     last = first + POSE - 1
-    call = last + 1 + 6 * FPS
+    call = last + 1 + round(6 * FPS * (FLOOR_FRAMES - 1) / (FRAMES - 1))
+    end = 30 + ADDED
+    transitions = [
+        range(first - WIPE - 1, first + 1),
+        range(last, last + MATCH + 2),
+        range(end - WIPE, end + 1),
+    ]
     dst, nd = samples(
         TEST_DIR / "logo-check-edit.mp4",
         [
@@ -110,7 +123,7 @@ def main():
             61,
             first,
             last,
-            last + 1,
+            *(i for transition in transitions for i in transition),
             call,
             30 + ADDED,
             31 + ADDED,
@@ -131,11 +144,20 @@ def main():
     assert cv2.absdiff(src[30], dst[61]).mean() > 2
     for index in [first, last]:
         assert cv2.absdiff(still, dst[index]).mean() < 5
-    assert cv2.absdiff(still, dst[last + 1]).mean() > 20
+    for transition in transitions:
+        plate = [
+            cv2.resize(dst[i], (216, 270), interpolation=cv2.INTER_AREA)
+            for i in transition
+        ]
+        assert cv2.absdiff(plate[0], plate[-1]).mean() > 10
+        # Catch a single-frame switch anywhere within the editorial transition.
+        peak = max(cv2.absdiff(a, b).mean() for a, b in zip(plate, plate[1:]))
+        assert peak < 30, (transition, peak)
+    assert cv2.absdiff(still, dst[last + MATCH + 1]).mean() > 10
     r, g, b = dst[call][300:960].transpose(2, 0, 1)
     assert ((r < 125) & (g > 205) & (b < 200)).sum() > 26000
     print(
-        f"Edit OK. Decoded {nd} frames. Freeze, overlays, pose, overlap and resume verified."
+        f"Edit OK. Decoded {nd} frames. Freeze, transitions, pose, overlap and resume verified."
     )
 
 
