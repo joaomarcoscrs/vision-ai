@@ -36,6 +36,29 @@ Run `uv run --frozen python run.py --pose` to render [this still](pose-preview.j
 
 [pose.py](pose.py) shades the 18,439 vertices of the saved SAM 3D Body prediction on CPU. The right foot and court use the same coordinates as the overhead check. The cyan outline is expanded for visibility. The ball is an illustration along the ray through the RF-DETR box center, set slightly behind the estimated hands. Neither the outline nor the ball affects the call.
 
+## Play the full edit with moving masks
+
+For the same untrimmed [NBA clip](https://x.com/NBA/status/2137578785071681787), save your copy as **local/play.mp4** and run
+
+```sh
+uv run --frozen python run.py --video local/play.mp4 --at 5.566667 --masks
+```
+
+Open **outputs/logo-check-masks.mp4**. The source used here is 864 × 1080 and yields 578 frames at 30 fps. The saved polygons in [data/tracks.json.gz](data/tracks.json.gz) are indexed by source frame, so trimming the clip or changing the crop breaks alignment. The editor checks the frame count, aspect ratio and freeze time. Confirm the content matches before sharing. The repository excludes the footage.
+
+- **Cyan** follows Reaves, switches to the passer for the dribble, then returns to Reaves. The graphic clears before a late foreground occlusion.
+- **Gold** marks the ball. On two isolated misses in flight only the aiming ring is interpolated. Longer gaps are left unmarked.
+- **Selection** uses manually chosen time windows and approximate player centers for this play. RF-DETR Seg Medium predicts the contours. The script does not recognize faces or read jerseys.
+
+Run `uv run --frozen python verify_masks.py` to check the saved predictions and render overlays on a blank background. To recompute the polygons locally, first install the workflow environment below. Then run
+
+```sh
+uv run --no-project --python .venv-wf python segment.py local/play.mp4 local/new.json.gz
+uv run --frozen python run.py --video local/play.mp4 --at 5.566667 --masks local/new.json.gz
+```
+
+[segment.py](segment.py) uses Roboflow Inference Models with ONNX Runtime on CPU. It runs a full pass at 30 fps and retries two small crops during the pan. The first model load downloads weights. Changes to the decoder, model export or hardware can alter predictions. The video editor draws saved polygons in Python and keeps the single-frame SAM 3D Body analysis separate.
+
 ## Edit a local clip
 
 The standalone `--replay` command renders a 7.5-second full-screen diagram. To cut into the play itself, place your matching 4:5 copy in the ignored `local/` directory. Find the **last planted frame before takeoff**, when the ball is near the face and the right foot is on the letter. Use its timestamp in seconds in place of the example value below.

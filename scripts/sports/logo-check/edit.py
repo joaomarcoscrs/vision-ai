@@ -157,7 +157,7 @@ def insert(frozen, report):
     yield from wipe(panel, frozen, returning=True)
 
 
-def read_video(path, at, report):
+def read_video(path, at, report, masks=None):
     stream = ffmpeg.read_frames(
         str(path), output_params=["-vf", f"fps={FPS},scale={W}:{H}:flags=lanczos"]
     )
@@ -167,25 +167,41 @@ def read_video(path, at, report):
         if abs(w / h - W / H) > 0.005:
             raise ValueError("Use a 4:5 copy with the registered shot crop.")
         stop = round(at * FPS)
+        if masks is not None:
+            from tracks import overlay, load_masks
+
+            if stop != 167:
+                raise ValueError("These masks are registered to frame 167")
+            rows = load_masks(masks)
         inserted = False
+        count = 0
         for i, raw in enumerate(stream):
+            count += 1
+            if masks is not None:
+                if i >= len(rows):
+                    raise ValueError(
+                        "Video is longer than the registered mask sequence"
+                    )
+                raw = overlay(Image.frombytes("RGB", (W, H), raw), rows, i).tobytes()
             yield raw
             if i == stop:
                 yield from insert(Image.frombytes("RGB", (W, H), raw), report)
                 inserted = True
+        if masks is not None and count != len(rows):
+            raise ValueError("Video is shorter than the registered mask sequence")
         if not inserted:
             raise ValueError("The selected time falls outside the input clip.")
     finally:
         stream.close()
 
 
-def export(report, video=None, at=None):
+def export(report, video=None, at=None, masks=None):
     if video is None:
         target = OUT / "logo-check-replay.mp4"
         frames = (render(n / FPS).tobytes() for n in range(FRAMES))
     else:
-        target = OUT / "logo-check-edit.mp4"
+        target = OUT / ("logo-check-masks.mp4" if masks else "logo-check-edit.mp4")
         if video.resolve() == target.resolve():
             raise ValueError("The source and output paths must differ")
-        frames = read_video(video.resolve(strict=True), at, report)
+        frames = read_video(video.resolve(strict=True), at, report, masks)
     encode(target, frames)

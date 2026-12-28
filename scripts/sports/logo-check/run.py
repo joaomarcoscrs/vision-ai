@@ -3,10 +3,10 @@
     uv run --frozen python run.py               # Open outputs/var-review.html
     uv run --frozen python run.py --replay      # Full-screen floor replay
     uv run --frozen python run.py --pose        # SAM 3D Body still
-    uv run --frozen python run.py --video local/play.mp4 --at 5.566667
+    uv run --frozen python run.py --video local/play.mp4 --at 5.566667 --masks
 
-Replace 5.566667 with the time in seconds of the matching foot plant in your 4:5
-clip. The clip editor uses the stored predictions for this specific play.
+Masks require the untrimmed source and frame 167. For a different trim, omit
+--masks and set --at to the matching foot plant in your 4:5 clip.
 """
 
 import math
@@ -45,6 +45,13 @@ def main():
         action="store_true",
         help="Render outputs/shot-pose.png and shot-pose.glb",
     )
+    parser.add_argument(
+        "--masks",
+        type=Path,
+        nargs="?",
+        const=DATA / "tracks.json.gz",
+        help="Overlay RF-DETR Seg predictions on the untrimmed play (optional .json.gz path)",
+    )
     args = parser.parse_args()
     if (args.video is None) != (args.at is None):
         parser.error("Specify --video and --at together")
@@ -52,6 +59,12 @@ def main():
         parser.error("--at must be a finite timestamp in seconds, at least zero")
     if args.video is not None and not args.video.is_file():
         parser.error("The video file does not exist")
+    if args.masks is not None and (
+        args.video is None or not args.masks.is_file() or round(args.at * 30) != 167
+    ):
+        parser.error(
+            "--masks requires the registered video, --at 5.566667 and a mask file"
+        )
     OUT.mkdir(exist_ok=True, parents=True)
     report = result()
     detections = json.loads((DATA / "detections.json").read_text())
@@ -80,7 +93,7 @@ def main():
     if args.video or args.replay:
         from edit import export
 
-        export(report, args.video, args.at)
+        export(report, args.video, args.at, args.masks)
         return
     card()
     if not args.still:
