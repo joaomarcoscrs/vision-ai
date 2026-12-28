@@ -2,6 +2,8 @@
 
 Did Austin Reaves have a foot on the logo when he took off? This experiment uses one camera view to estimate where his feet project onto the court.
 
+**Quick start** · From this directory, run `uv run --frozen python run.py --replay` to render **outputs/logo-check-replay.mp4**. Try `uv run --frozen python run.py --help` for all modes.
+
 ![The pose at takeoff and the projected footprints on the court](preview.png)
 
 ## Reproduce the demo
@@ -27,6 +29,20 @@ The default run uses the recorded RF-DETR boxes, SAM 3D Body mesh and registered
 | result.json | Player and ball boxes, estimated pitch and overlap counts |
 
 The reference run finds **157 of 434 registered S pixel centers** inside the projected right foot and zero inside the left. Each sample is a pixel in the source image. The ratio does not measure the fraction of the foot on the paint. `verify.py` checks the camera round trip, a displaced foot with zero hits, the measured counts, the PNG, the embedded movie and all 330 decoded frames. Codecs and rasterization can differ across platforms, so the test compares content rather than file hashes.
+
+## Edit a local clip
+
+The standalone `--replay` command renders a 7.5-second full-screen diagram. To cut into the play itself, place your matching 4:5 copy in the ignored `local/` directory. Find the **last planted frame before takeoff**, when the ball is near the face and the right foot is on the letter. Use its timestamp in seconds in place of the example value below.
+
+```sh
+uv run --frozen python run.py --video local/play.mp4 --at 5.50
+```
+
+Open **outputs/logo-check-edit.mp4**. The editor plays your footage, freezes the selected frame, draws the saved RF-DETR boxes and projected outlines, then moves the virtual camera over the court. The green highlight marks the estimated intersection. The edit resumes at the next frame. The insert adds 9.6 seconds. Output is silent H.264, 1080 × 1350 at 30 fps. Your input stays untouched.
+
+**Alignment matters.** This uses the saved predictions for one shot. The timestamp is relative to your copy and the camera framing must match the original 4:5 view. The script checks the aspect ratio. Inspect the boxes at the freeze to confirm the timing and crop. A new angle requires new predictions and registration.
+
+To test the transition without the game clip, run `uv run --frozen python verify_edit.py`. It builds a moving test pattern under `outputs/timing-test/`, checks camera alignment, then decodes the edited MP4 to verify the pause, annotations, highlight and return.
 
 ## Run through Roboflow Workflows
 

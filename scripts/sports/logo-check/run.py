@@ -1,5 +1,15 @@
-"""Render a single shot review locally from the saved model outputs."""
+"""Logo Check · run these commands from scripts/sports/logo-check with uv.
 
+    uv run --frozen python run.py               # Open outputs/var-review.html
+    uv run --frozen python run.py --replay      # Full-screen floor replay
+    uv run --frozen python run.py --video local/play.mp4 --at 5.50
+
+Replace 5.50 with the time in seconds of the matching foot plant in your 4:5
+clip. The clip editor uses the stored predictions for this specific play.
+"""
+
+import math
+from pathlib import Path
 import argparse
 import json
 import numpy as np
@@ -11,11 +21,31 @@ from page import build
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--replay", action="store_true", help="Render outputs/logo-check-replay.mp4"
+    )
+    mode.add_argument(
+        "--video",
+        type=Path,
+        help="Insert the replay into a matching local 4:5 clip (silent output)",
+    )
     parser.add_argument(
+        "--at", type=float, metavar="SECONDS", help="Foot plant time for --video"
+    )
+    mode.add_argument(
         "--still", action="store_true", help="Only write the report and PNG"
     )
     args = parser.parse_args()
+    if (args.video is None) != (args.at is None):
+        parser.error("Specify --video and --at together")
+    if args.at is not None and (not math.isfinite(args.at) or args.at < 0):
+        parser.error("--at must be a finite timestamp in seconds, at least zero")
+    if args.video is not None and not args.video.is_file():
+        parser.error("The video file does not exist")
     OUT.mkdir(exist_ok=True, parents=True)
     report = result()
     detections = json.loads((DATA / "detections.json").read_text())
@@ -33,6 +63,11 @@ def main():
     ).get("box")
     (OUT / "result.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2), flush=True)
+    if args.video or args.replay:
+        from edit import export
+
+        export(report, args.video, args.at)
+        return
     card()
     if not args.still:
         encode()

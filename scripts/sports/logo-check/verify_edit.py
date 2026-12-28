@@ -1,0 +1,112 @@
+"""Exercise the editor without broadcast footage using a moving calibration target."""
+
+import os
+import subprocess
+import sys
+
+import cv2
+import imageio_ffmpeg as ffmpeg
+import numpy as np
+
+from broadcast import FPS, H, W, view
+from edit import ADDED, HOLD
+from geometry import floor, mask
+from paths import OUT, ROOT
+
+TEST_DIR = OUT / "timing-test"
+
+
+def fixture(target):
+    writer = ffmpeg.write_frames(
+        str(target), (408, 510), fps=FPS, macro_block_size=1, codec="libx264", quality=9
+    )
+    writer.send(None)
+    try:
+        for i in range(60):
+            image = np.full((510, 408, 3), (23, 30, 48), np.uint8)
+            for x in range(4, 408, 40):
+                cv2.line(image, (x, 0), (x, 510), (45, 56, 69), 1)
+            for y in range(10, 510, 40):
+                cv2.line(image, (0, y), (408, y), (45, 56, 69), 1)
+            cv2.putText(
+                image,
+                "TIMING TEST",
+                (23, 45),
+                cv2.FONT_HERSHEY_DUPLEX,
+                0.72,
+                (254, 254, 254),
+                1,
+                cv2.LINE_AA,
+            )
+            cv2.putText(
+                image,
+                f"{i:02}",
+                (328, 47),
+                cv2.FONT_HERSHEY_DUPLEX,
+                0.86,
+                (254, 254, 254),
+                1,
+                cv2.LINE_AA,
+            )
+            cv2.circle(image, (44 + i * 7, 125), 17, (255, 172, 44), -1, cv2.LINE_AA)
+            writer.send(image.tobytes())
+    finally:
+        writer.close()
+
+
+def samples(path, numbers):
+    frames = ffmpeg.read_frames(
+        str(path), output_params=["-vf", f"scale={W}:{H}:flags=lanczos"]
+    )
+    info = next(frames)
+    assert info["fps"] == FPS
+    out = {}
+    for i, raw in enumerate(frames):
+        if i in numbers:
+            out[i] = np.frombuffer(raw, dtype=np.uint8).reshape(H, W, 3)
+    return out, i + 1
+
+
+def main():
+    TEST_DIR.mkdir(exist_ok=True, parents=True)
+    # Validate camera agreement for every registered paint sample before the tilt.
+    project, _ = view(0, source=True)
+    assert np.allclose(project(floor(mask)), mask * W / 408, atol=0.001)
+    source = TEST_DIR / "timing-test.mp4"
+    fixture(source)
+    command = [sys.executable, str(ROOT / "run.py"), "--video", str(source)]
+    for args in [[], ["--at", "-1"], ["--at", "nan"]]:
+        err = subprocess.run(command + args, capture_output=True, text=True)
+        assert err.returncode == 2 and "--at" in err.stderr
+    subprocess.run(
+        command + ["--at", "1.0"],
+        env=dict(os.environ, LOGO_CHECK_OUTPUT=str(TEST_DIR)),
+        check=True,
+    )
+    src, ns = samples(source, [0, 29, 30, 31, 59])
+    call = 30 + HOLD + 6 * FPS
+    dst, nd = samples(
+        TEST_DIR / "logo-check-edit.mp4",
+        [0, 29, 30, 31, 61, call, 30 + ADDED, 31 + ADDED, 59 + ADDED],
+    )
+    assert ns == 60 and nd == ns + ADDED, (ns, nd)
+    for a, b in [
+        (0, 0),
+        (29, 29),
+        (30, 30),
+        (30, 31),
+        (30, 30 + ADDED),
+        (31, 31 + ADDED),
+        (59, 59 + ADDED),
+    ]:
+        assert cv2.absdiff(src[a], dst[b]).mean() < 6, (a, b)
+    assert cv2.absdiff(src[30], dst[61]).mean() > 2
+    r, g, b = dst[call][300:960].transpose(2, 0, 1)
+    assert ((r < 125) & (g > 205) & (b < 200)).sum() > 26000
+    print(
+        f"Edit OK. Decoded {nd} frames. Freeze, overlays, overlap and resume verified."
+    )
+
+
+if __name__ == "__main__":
+    main()
