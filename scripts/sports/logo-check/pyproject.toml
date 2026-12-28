@@ -1,0 +1,13 @@
+[project]
+name = "logo-check"
+version = "0.1.0"
+description = "A single-camera basketball shot review with RF-DETR and SAM 3D Body"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "numpy==2.5.5",
+  "scipy==1.18.1",
+  "opencv-python-headless==5.1.0.95",
+  "pillow==13.0.0",
+  "trimesh==5.2.6",
+  "imageio-ffmpeg==0.6.0",
+]

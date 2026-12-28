@@ -1,0 +1,39 @@
+{
+  "version": "1.0",
+  "inputs": [{"type": "WorkflowImage", "name": "image"}],
+  "steps": [
+    {
+      "type": "roboflow_core/roboflow_object_detection_model@v3",
+      "name": "detect",
+      "images": "$inputs.image",
+      "model_id": "rfdetr-base",
+      "confidence_mode": "custom",
+      "custom_confidence": 0.15,
+      "class_filter": ["person", "sports ball"]
+    },
+    {
+      "type": "logo_check/shot_review@v1",
+      "name": "review",
+      "predictions": "$steps.detect.predictions"
+    },
+    {
+      "type": "roboflow_core/bounding_box_visualization@v1",
+      "name": "boxes",
+      "image": "$inputs.image",
+      "predictions": "$steps.review.targets",
+      "thickness": 2
+    },
+    {
+      "type": "roboflow_core/label_visualization@v2",
+      "name": "labels",
+      "image": "$steps.boxes.image",
+      "predictions": "$steps.review.targets",
+      "text": "Class and Confidence", "text_scale": 0.42, "text_padding": 4
+    }
+  ],
+  "outputs": [
+    {"type":"JsonField","name":"call","selector":"$steps.review.call"},
+    {"type":"JsonField","name":"hits","selector":"$steps.review.hits"},
+    {"type":"JsonField","name":"image","selector":"$steps.labels.image"}
+  ]
+}

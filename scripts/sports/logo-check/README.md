@@ -1,0 +1,82 @@
+# Logo Check
+
+Did Austin Reaves have a foot on the logo when he took off? This experiment uses one camera view to estimate where his feet project onto the court.
+
+![The pose at takeoff and the projected footprints on the court](preview.png)
+
+## Reproduce the demo
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git. Run these commands in a terminal on macOS, Linux or Windows.
+
+```sh
+git clone https://github.com/joaomarcoscrs/vision-ai.git
+cd vision-ai/scripts/sports/logo-check
+uv run --frozen python run.py
+uv run --frozen python verify.py
+```
+
+Open **outputs/var-review.html** in a browser. Select **Play review** for the 11-second sequence, **Overhead** for both feet or **The call** for the close-up. The full-body reconstruction stays still while the camera moves over the floor diagram.
+
+The default run uses the recorded RF-DETR boxes, SAM 3D Body mesh and registered court mask in [data](data/). It recomputes the geometry, decision and graphics on CPU. The first run downloads Python dependencies, including an FFmpeg executable. You need no API key, model weights, GPU, original footage or system fonts. Use `uv run --frozen python run.py --still` for just the PNG and JSON.
+
+| File under outputs | What to expect |
+| --- | --- |
+| var-review.html | Self-contained viewer with embedded media |
+| var-floor.mp4 | Silent 1080 × 1350 H.264 diagram, 330 frames at 30 fps |
+| var-still.png | Static 1600 × 1080 side-by-side review |
+| result.json | Player and ball boxes, estimated pitch and overlap counts |
+
+The reference run finds **157 of 434 registered S pixel centers** inside the projected right foot and zero inside the left. Each sample is a pixel in the source image. The ratio does not measure the fraction of the foot on the paint. `verify.py` checks the camera round trip, a displaced foot with zero hits, the measured counts, the PNG, the embedded movie and all 330 decoded frames. Codecs and rasterization can differ across platforms, so the test compares content rather than file hashes.
+
+## Run through Roboflow Workflows
+
+The optional [workflow.json](workflow.json) runs with the Python engine from [Roboflow Inference](https://github.com/roboflow/inference/tree/main/workflows). This is a local graph with a Python plugin. It needs the adapter and plugin in this folder. Importing the JSON alone in the hosted editor will not install them.
+
+```mermaid
+flowchart LR
+    A[Image] --> B[Object Detection v3]
+    B --> C[Shot Review · local Python block]
+    C --> D[Bounding Box v1]
+    D --> E[Label v2]
+    C --> F[Call + overlap count]
+    C --> G[HTML + MP4 + PNG]
+```
+
+The engine has more dependencies than the renderer. After the quick start, create a separate environment for the graph.
+
+```sh
+uv venv --python 3.12 .venv-wf
+uv pip install --python .venv-wf -r requirements-workflow.txt
+uv run --no-project --python .venv-wf python workflow.py
+uv run --frozen python verify.py outputs/workflow
+```
+
+The graph replays saved predictions by default. Look for the same files under **outputs/workflow/** plus **targets.png**, where the native box and label blocks annotate a static landmark diagram. This mode exercises the workflow without running either model. Add `--still` for a faster check.
+
+### Run the models again
+
+The optional live path requires your own matching **408 × 510 pre-jump JPEG** from the [NBA source](https://x.com/NBA/status/2137578785071681787) at about five seconds. The original JPEG SHA-256 is `9a661c10bf8d1a7d9d6e54278ddb3f15169bae6a3cea41057501144b21bb48c2`. The repository includes no broadcast frames or checkpoints. A different crop, player or moment requires a new registration and camera fit. A different JPEG decoder may shift the results.
+
+- **Detection only** — Run `uv run --no-project --python .venv-wf python workflow.py --frame /path/to/plant.jpg`. The local provider runs RF-DETR Base with Roboflow Inference Models and ONNX Runtime on CPU. It keeps person and sports ball predictions above a 0.15 threshold. The review selects the person with the largest confidence × box height and the highest-scoring ball. Reusing the saved pose requires the same player box.
+- **Detection and body reconstruction** — On Apple Silicon with Metal, run the following commands. The first live run downloads model weights, including a roughly 2.8 GB [MLX checkpoint](https://huggingface.co/mlx-community/sam-3d-body-dinov3-bf16). The image stays local.
+
+```sh
+uv venv --python 3.12 .venv-body
+uv pip install --python .venv-body -r requirements-body.txt
+uv run --no-project --python .venv-wf python workflow.py --frame /path/to/plant.jpg --body
+```
+
+[logo_blocks.py](logo_blocks.py) registers the shot review block. [workflow.py](workflow.py) connects it to [body.py](body.py) and the renderer in separate Python environments. The block passes the player box to [Meta SAM 3D Body](https://github.com/facebookresearch/sam-3d-body) through mlx-vlm. It needs anatomical landmarks and a camera estimate. The SAM 3D Objects block in Inference takes masks and returns object meshes and Gaussian splats, a different output contract.
+
+## What the green region means
+
+1. [register.py](register.py) aligns three patches of visible paint from an earlier view to the shot. It estimates translation, scale and rotation, then isolates the S in a hand-selected region. To reproduce the stored mask from the original decoded 408 × 510 RGB24 rows, run `uv run --frozen python register.py court.rgb plant.rgb`. Compare outputs/paint.json with data/paint.json. The neighboring lettering in context.png is only for orientation.
+2. [geometry.py](geometry.py) uses the image diagonal as the focal length, assumes zero roll and solves for a pitch that puts the lowest point of each estimated foot at the same height. The fitted pitch is about 8.75°. Each paint pixel center defines a ray that intersects this plane.
+3. The code projects low triangles of the foot mesh within 0.075 model units of the plane, then traces their outer contour. **INSIDE** means at least one registered S sample falls inside the projected right foot. The green area shows the estimated intersection on an illustrated hardwood floor. The close-up and labels are composed for this specific play.
+4. For a sensitivity check, run `uv run --frozen python sensitivity.py`. It varies pitch by up to 4°, registration by up to two pixels per axis, the anchor foot and the height threshold. It uses convex hulls as an approximation. These perturbations do not cover all sources of error.
+
+A single camera cannot establish sole contact. The mesh estimates the body without measuring the shoes. This is a visualization of one play, not an officiating system.
+
+## Credits
+
+The [NBA post](https://x.com/NBA/status/2137578785071681787) provided the reference. The demo uses [RF-DETR](https://github.com/roboflow/rf-detr), [Roboflow Inference](https://github.com/roboflow/inference) and Meta SAM 3D Body. See [licenses](licenses/) for the upstream SAM and Apache texts and the Open Font Licenses for Anton, IBM Plex Mono and Lato.
