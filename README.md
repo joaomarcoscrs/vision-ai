@@ -26,6 +26,6 @@ cd scripts/space/moon-jump
 uv run --frozen python run.py
 ```
 
-Add `--video` to render the MP4. See [the other commands](scripts/space/moon-jump/#reproduce-it).
+To render the MP4 as well, run `uv run --frozen --extra blender python run.py --video`. See [the other commands](scripts/space/moon-jump/#reproduce-it).
 
 [![The backpack tracked on the TV clip, and the jump replayed beside a ruler](scripts/space/moon-jump/preview.jpg)](scripts/space/moon-jump/)

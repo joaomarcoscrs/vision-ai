@@ -32,7 +32,8 @@ The default run uses the matched points in [geometry.py](geometry.py) and the ba
 | Measurement | Result |
 | --- | --- |
 | Gravity, five rulers together | 1.72 m/s² (the Moon's is 1.62, Earth's is 9.81) |
-| Gravity, one ruler at a time | 1.57 to 1.83 m/s² |
+| Gravity, one ruler at a time | 1.57 to 1.83 m/s², from the flag pole to the flag |
+| Gravity, five rulers without Duke's size | 1.70 m/s² |
 | First jump | 43 cm high. 1.41 s in the air from the fit, 1.40 s counting frames |
 | The same take-off speed on Earth, simulated | 8 cm and 0.25 s |
 | TV camera, estimated without using the rover | 0.7° from where the photo shows it, and 2 m short of its distance |
@@ -45,7 +46,7 @@ Gravity in this clip was measured before. [Mick West](https://github.com/MickWes
 2. [models.py](models.py) estimates depth from the single photo with Depth Anything 3 and segments the astronauts with RF-DETR, Roboflow's open model.
 3. [geometry.py](geometry.py) solves the TV camera's position, rotation and lens from points visible in both pictures. Published sizes set the scale. These are the rover wheels, the flag, its pole, the suit and the backpack.
 4. [track.py](track.py) follows the backpack through the clip and fits a parabola to each jump. Pixels per second squared divided by pixels per metre is gravity.
-5. [measure.py](measure.py) repeats the solve with one ruler at a time. It also hides the rover, solves again and checks where the TV camera lands. Neither solve uses the depth map, only matched points and sizes.
+5. [measure.py](measure.py) repeats the solve with one ruler at a time, then without Duke's size. It also hides the rover, solves again and checks where the TV camera lands. None of these solves uses the depth map, only matched points and sizes.
 6. [scene.py](scene.py), [blender.py](blender.py) and [render.py](render.py) build and render the scene in Blender. [edit.py](edit.py) adds the labels and the comparison with the real footage.
 
 The gravity number comes from classical tracking and geometry. The networks supply the scene's shape, the astronaut masks and the height of the boots. The depth map is fitted to the solved cameras afterwards, for the render.
@@ -60,8 +61,9 @@ The gravity number comes from classical tracking and geometry. The networks supp
 ## Limits
 
 - The rulers disagree by about 15%, far more than the tracking error. The range matters more than the second decimal.
+- Every solve also uses Duke, who held the photo camera. It assumes he stood 1.90 m tall in his suit, with the camera 1.35 m above his feet. Without his size, four of the rulers move by 0.02 m/s² or less. The rover alone gives 2.0 ± 0.4, too loose to use.
 - The rover distance is one of the five rulers, so the final camera position is not independent of it. The estimate made without the rover is.
-- That estimate misses the distance by 2 m of 14. Two cameras nearly facing each other fix direction well and distance poorly.
+- That estimate misses the distance by 2 m of 14, or by 4 m without Duke's size. Two cameras nearly facing each other fix direction well and distance poorly.
 - The clip is assumed to run at 29.97 frames per second.
 
 ## Credits

@@ -32,6 +32,10 @@ check("both jumps agree", abs(np.subtract(*spread.mean(0))) < 5, "{:.1f} and {:.
 gap = abs(first["air_s"] - first["air_counted_s"])
 check("time in the air", gap < 0.06, f"{first['air_s']:.2f} s from the fit, {first['air_counted_s']:.2f} s counting frames")
 
+loose = result["rulers_without_duke"]
+moved = max(abs(loose[k]["gravity"] - result["rulers"][k]["gravity"]) for k in ("flag", "pole", "suit", "backpack", "all"))
+check("Duke's size does not decide the result", moved < 0.04, f"{loose['all']['gravity']:.2f} m/s² without it")
+
 b = result["camera_check"]
 check(
     "camera estimate without the rover, direction",
@@ -66,11 +70,10 @@ check("synthetic cameras are recovered", error < 0.5, f"{error * 100:.0f} cm off
 t = np.arange(track.FRAMES) / track.FPS
 for g in (measure.MOON, measure.EARTH):
     scale = result["rulers"]["all"]["px_per_m"]
-    y = np.minimum(0.5 * g * scale * (t - 3.2) ** 2, 40)
-    k = abs(t - 3.2) < 0.95 * np.sqrt(80 / g / scale)
-    noisy = y[k] + np.random.default_rng(0).normal(0, 0.45, k.sum())
-    back = 2 * np.polyfit(t[k], noisy, 2)[0] / scale
-    check(f"synthetic fall at {g} m/s²", abs(back / g - 1) < 0.08, f"measured {back:.2f}")
+    y = np.min([0.5 * g * scale * (t - top) ** 2 for top in (3.2, 6.35)], axis=0)
+    noisy = y + np.random.default_rng(0).normal(0, 0.45, len(y))
+    back = [jump["px_s2"] / scale for jump in track.fall(np.c_[y, noisy])]
+    check(f"synthetic falls at {g} m/s²", max(abs(np.array(back) / g - 1)) < 0.03, "measured {:.2f} and {:.2f}".format(*back))
 
 if sources.PHOTO.exists() and sources.CLIP.exists():
     hashes = all(sources.digest(sources.LOCAL / name) == expected for name, expected in sources.FILES.values())
@@ -82,8 +85,8 @@ if sources.PHOTO.exists() and sources.CLIP.exists():
 movie = HERE / "outputs" / "moon-jump.mp4"
 if movie.exists():
     probe = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-i", str(movie)], capture_output=True, text=True).stderr
-    good = all(s in probe for s in ("h264", "yuv420p", "1080x1350", "30 fps")) and "Audio" not in probe
-    check("video format", good, "H.264, 1080 × 1350, 30 fps, silent")
+    good = all(s in probe for s in ("h264", "yuv420p", "1080x1350", "30 fps", "Duration: 00:00:35.50")) and "Audio" not in probe
+    check("video format", good, "H.264, 1080 × 1350, 30 fps, 35.5 s, silent")
 
 print(f"{sum(CHECKS)} of {len(CHECKS)} checks passed")
 raise SystemExit(0 if all(CHECKS) else 1)

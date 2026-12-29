@@ -40,6 +40,9 @@ POLE_LENGTH = (1.95, 0.07)  # assembled pole minus the part driven into the soil
 FLAG_HOIST = (0.74, 0.04)  # 2.5 ft flag, slightly wrinkled
 SUIT = (1.88, 0.07)  # boots to backpack top
 PACK_HEIGHT, PACK_PX = 0.6604, 46  # main box without the oxygen pack on top, 26 in, and its height in the TV frame
+# Duke is in every solve, whichever rulers are used. LOOSE takes his size out, as a check.
+DUKE_HEIGHT, DUKE_EYES = (1.90, 0.06), (1.35, 0.12)  # suited height, and the photo camera above his feet
+LOOSE = 1000.0
 RULERS = ("rover", "flag", "pole", "suit", "backpack")
 
 SCALE = np.r_[100, 0.1, 0.1, 0.1, 0.1, 1, 1, 3, 1, 1, 1, 1, 1, 1, 1, 0.2, 0.2, 0.2, 0.1]
@@ -86,7 +89,7 @@ def tv_camera_in_photo(s):
     return s["C"][:2] / s["C"][2] * FOCAL + CENTRE
 
 
-def residuals(v, rulers, see_rover, pole=POLE, other=OTHER):
+def residuals(v, rulers, see_rover, pole=POLE, other=OTHER, duke=True):
     s = unpack(v)
     marks, spots = pole_points(s), other_points(s)
     r = [
@@ -105,8 +108,8 @@ def residuals(v, rulers, see_rover, pole=POLE, other=OTHER):
         [
             feet[0] / 0.15,
             (feet[2] + 0.25) / 0.2,
-            (feet[1] - 1.35) / 0.12,
-            (s["height"] - 1.90) / 0.06,
+            (feet[1] - DUKE_EYES[0]) / (DUKE_EYES[1] if duke else LOOSE),
+            (s["height"] - DUKE_HEIGHT[0]) / (DUKE_HEIGHT[1] if duke else LOOSE),
             (s["pack"] - boots[2] - 0.25) / 0.12,
             (s["other"][2] - s["other"][3]) / 0.25,
             (s["aspect"] - 1.03) / 0.06,
@@ -133,13 +136,13 @@ def start(yaw, position, distance, focal):
     return np.r_[focal, 1.0, turn, position, 0.93 * d, d, 0.85 * d, d, 1.09 * d, 1.09 * d, 1.12 * d, 0, 1.35, -0.25, 1.9]
 
 
-def solve(rulers=RULERS, see_rover=True):
+def solve(rulers=RULERS, see_rover=True, duke=True):
     """Best of nine starts. Returns the solution and the 1-sigma of its scale."""
     best = None
     for focal in (380, 460, 540):
         for d in (6.8, 7.4, 8):
             v = start(168, (-2.7, -0.5, 1.9 * d), d, focal)
-            o = least_squares(residuals, v, x_scale=SCALE, args=(rulers, see_rover))
+            o = least_squares(residuals, v, x_scale=SCALE, args=(rulers, see_rover, POLE, OTHER, duke))
             if best is None or o.cost < best.cost:
                 best = o
     steps = np.eye(len(best.x)) * 1e-4

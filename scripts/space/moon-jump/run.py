@@ -94,6 +94,7 @@ def main():
         import calibrate
 
         calibration = calibrate.calibrate(sources.PHOTO)
+        geometry.FOCAL, geometry.CENTRE = calibration["focal_px"], np.array(calibration["centre_px"])
         images = track.frames(sources.CLIP)
         points, spread = track.track(images), track.spread(images)
 
@@ -105,6 +106,8 @@ def main():
     print(text)
 
     if args.video or args.still:
+        if args.reuse and not (CACHE / "frames").exists():
+            raise SystemExit("There are no 3D frames to keep yet. Run it once without --reuse.")
         if not args.reuse:
             render_scene(result, solution, path, estimate, points, args.workers)
         import edit

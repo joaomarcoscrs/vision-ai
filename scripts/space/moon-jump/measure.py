@@ -11,13 +11,15 @@ BOOTS = (186.7, 156.0)  # TV row of the lowest boot edge before the jump and at 
 AIRBORNE = (76, 118)  # first and last frame with the boots off the ground, read by eye, ±1.5 frames
 
 
-def rulers(px_s2):
-    """Gravity from each ruler alone, then from all of them."""
+def rulers(px_s2, duke=True):
+    """Gravity from one ruler at a time, then from all of them."""
     out, best = {}, None
     for use in [(name,) for name in g.RULERS] + [g.RULERS]:
-        best, sd = g.solve(use)
+        best, sd = g.solve(use, duke=duke)
         scale = g.pixels_per_metre(best.x)
-        out["all" if len(use) > 1 else use[0]] = dict(px_per_m=scale, px_per_m_sd=sd, gravity=px_s2 / scale)
+        out["all" if len(use) > 1 else use[0]] = dict(
+            px_per_m=scale, px_per_m_sd=sd, gravity=px_s2 / scale, gravity_sd=px_s2 / scale * sd / scale
+        )
     return out, best.x
 
 
@@ -44,6 +46,8 @@ def camera_check(px_s2, starts=40, jitters=60):
     costs = np.array([o.cost for o in ends])
     best = ends[int(costs.argmin())].x
 
+    loose = least_squares(g.residuals, best, x_scale=g.SCALE, args=(use, False, g.POLE, g.OTHER, False)).x
+
     path = [g.start(200, (6, -3, 18), 7.2, 700)]
     least_squares(g.residuals, path[0], x_scale=g.SCALE, args=(use, False), callback=lambda x: path.append(np.array(x)))
 
@@ -60,6 +64,7 @@ def camera_check(px_s2, starts=40, jitters=60):
         camera_error_deg=camera_error(best),
         camera_distance_m=float(best[7]),
         rover_distance_m=g.ROVER_DISTANCE[0],
+        camera_distance_without_duke_m=float(loose[7]),
         gravity=float(px_s2 / g.pixels_per_metre(best)),
         jitter_error_deg_90=float(np.percentile(spread[:, 0], 90)),
         jitter_distance_m=np.percentile(spread[:, 1], [5, 95]).tolist(),
@@ -84,6 +89,7 @@ def jump(gravity, px_per_m):
 def summarize(points, spread):
     px_s2 = float(spread.mean())
     by_ruler, solution = rulers(px_s2)
+    loose, _ = rulers(px_s2, duke=False)
     single = [by_ruler[n]["gravity"] for n in g.RULERS]
     check, path, estimate = camera_check(px_s2)
     s = g.unpack(solution)
@@ -92,6 +98,7 @@ def summarize(points, spread):
         gravity_range=[min(single), max(single)],
         fall_px_s2=dict(both=px_s2, jumps=spread.mean(0).tolist(), sd=spread.std(0).tolist()),
         rulers=by_ruler,
+        rulers_without_duke=loose,
         first_jump=jump(by_ruler["all"]["gravity"], by_ruler["all"]["px_per_m"]),
         tv_camera=dict(position_m=s["C"].tolist(), focal_px=float(s["f"]), young_distance_m=float(s["pack"])),
         camera_check=check,

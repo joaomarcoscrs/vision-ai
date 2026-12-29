@@ -4,7 +4,7 @@ import json
 import os
 import shutil
 import subprocess
-from multiprocessing import get_context
+from multiprocessing import Pool
 from pathlib import Path
 import cv2
 import imageio_ffmpeg
@@ -371,11 +371,10 @@ def stills(seconds, folder):
 
 
 def video(path):
-    cv2.setNumThreads(1)
     shutil.rmtree(CACHE / "edit", ignore_errors=True)
     (CACHE / "edit").mkdir()
     N = int(round(END * FPS))
-    with get_context("fork").Pool(max(1, (os.cpu_count() or 2) - 2)) as p:
+    with Pool(max(1, (os.cpu_count() or 2) - 2), cv2.setNumThreads, (1,)) as p:
         list(p.imap_unordered(job, range(N), chunksize=8))
     colour = "scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p"
     subprocess.run(
