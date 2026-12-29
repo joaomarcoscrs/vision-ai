@@ -1,5 +1,6 @@
 """Check the measurement, the camera estimate and, when they exist, the sources and the MP4."""
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -84,9 +85,11 @@ if sources.PHOTO.exists() and sources.CLIP.exists():
 
 movie = HERE / "outputs" / "moon-jump.mp4"
 if movie.exists():
-    probe = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-i", str(movie)], capture_output=True, text=True).stderr
-    good = all(s in probe for s in ("h264", "yuv420p", "1080x1350", "30 fps", "Duration: 00:00:35.50")) and "Audio" not in probe
-    check("video format", good, "H.264, 1080 × 1350, 30 fps, 35.5 s, silent")
+    decode = [imageio_ffmpeg.get_ffmpeg_exe(), "-xerror", "-i", str(movie), "-f", "null", "-"]  # all of it, not just the header
+    run = subprocess.run(decode, capture_output=True, text=True)
+    count = re.findall(r"frame=\s*(\d+)", run.stderr)
+    good = all(s in run.stderr for s in ("h264", "yuv420p", "1080x1350", "30 fps")) and "Audio" not in run.stderr
+    check("video", good and run.returncode == 0 and count[-1:] == ["1065"], "H.264, 1080 × 1350, 30 fps, 1065 frames, silent")
 
 print(f"{sum(CHECKS)} of {len(CHECKS)} checks passed")
 raise SystemExit(0 if all(CHECKS) else 1)

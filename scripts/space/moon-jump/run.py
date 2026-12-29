@@ -20,6 +20,7 @@ import track
 
 HERE = Path(__file__).parent
 CACHE = HERE / "outputs" / "cache"
+FINISHED = CACHE / "finished"  # written once every 3D frame is there
 FIRST, LAST = 99, 760  # frames the 3D shots need
 
 
@@ -59,6 +60,7 @@ def render_scene(result, solution, path, estimate, points, workers):
     import scene
 
     CACHE.mkdir(parents=True, exist_ok=True)
+    FINISHED.unlink(missing_ok=True)
     (CACHE / "solution.json").write_text(json.dumps(scene_inputs(result, solution, points), indent=1))
     steps = [np.r_[p[5:8], p[2:5], p[0]] for p in path]
     np.savez(CACHE / "camera_search.npz", path=np.array(steps), camera=estimate[5:8])
@@ -73,6 +75,7 @@ def render_scene(result, solution, path, estimate, points, workers):
     ]
     if any([job.wait() for job in jobs]):
         raise SystemExit("Blender stopped with an error, see above")
+    FINISHED.touch()
 
 
 def main():
@@ -106,8 +109,8 @@ def main():
     print(text)
 
     if args.video or args.still:
-        if args.reuse and not (CACHE / "frames").exists():
-            raise SystemExit("There are no 3D frames to keep yet. Run it once without --reuse.")
+        if args.reuse and not FINISHED.exists():
+            raise SystemExit("There is no finished 3D render to keep yet. Run it once without --reuse.")
         if not args.reuse:
             render_scene(result, solution, path, estimate, points, args.workers)
         import edit
