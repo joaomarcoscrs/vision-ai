@@ -29,3 +29,16 @@ uv run --frozen python run.py
 To render the MP4 as well, run `uv run --frozen --extra blender python run.py --video`. See [the other commands](scripts/space/moon-jump/#reproduce-it).
 
 [![The backpack tracked on the TV clip, and the jump replayed beside a ruler](scripts/space/moon-jump/preview.jpg)](scripts/space/moon-jump/)
+
+## [Giant Firework](scripts/events/giant-firework/)
+
+How big is this firework? Follow 579 sparks in one ordinary video, estimate the flight of each in 3D and use gravity and the delay of the bang as rulers. It opened about 440 m up and grew to about 640 m wide. The [Python walkthrough](scripts/events/giant-firework/) recomputes the result offline from saved data.
+
+```sh
+cd scripts/events/giant-firework
+uv run --frozen python run.py
+```
+
+To render the MP4 as well, run `uv run --frozen --extra blender python run.py --video`. See [the other commands](scripts/events/giant-firework/#reproduce-it).
+
+[![The sparks followed in the footage, the same burst seen from the side and from the inside](scripts/events/giant-firework/preview.jpg)](scripts/events/giant-firework/)
