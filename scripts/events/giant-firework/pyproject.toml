@@ -1,0 +1,18 @@
+[project]
+name = "giant-firework"
+version = "0.1.0"
+description = "Measure a giant firework in 3D from one video with sound"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "numpy==2.5.5",
+  "scipy==1.18.1",
+  "opencv-python-headless==5.1.0.95",
+  "pillow==13.0.0",
+  "imageio-ffmpeg==0.6.0",
+]
+
+[project.optional-dependencies]
+blender = ["bpy==5.3.1"]
+
+[tool.ruff]
+line-length = 128
