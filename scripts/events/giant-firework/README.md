@@ -39,7 +39,7 @@ The default run uses the spark paths and bang times saved in [data](data/). It t
 | The two shells that follow | about 510 and 480 m |
 | The first height without the sound, from gravity and the shell's size and weight | 446 m |
 | Distance from the camera to the burst | 1.2 km. The bang arrives 3.4 s after the flash |
-| Height that 99% of the sparks are still above at that moment | about 95 m |
+| Height that 99% of the sparks are still above when they start to fade | about 95 m |
 
 The festival [says](https://x.com/NgFes08020803/status/1554429467246080001) its giant shell opens into a flower 650 m wide, which agrees with the measurement. For the height it gives 600 m there and [650 m](https://nagaokamatsuri.com/topics/3424/) on its site. In this video all three open well below that.
 
