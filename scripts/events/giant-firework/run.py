@@ -25,7 +25,9 @@ def render(solution, workers):
     try:
         import bpy  # noqa: F401
     except ImportError:
-        raise SystemExit("The video needs Blender for Python. Run: uv run --frozen --extra blender python run.py --video")
+        raise SystemExit(
+            "The 3D frames need Blender for Python. Add --extra blender, as in: uv run --frozen --extra blender python run.py --video"
+        )
     import film
     import sparks
 
@@ -55,6 +57,8 @@ def main():
     parser.add_argument("--reuse", action="store_true", help="keep the 3D frames already rendered")
     parser.add_argument("--workers", type=int, default=4, help="Blender processes to run side by side")
     args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be at least 1")
     out = HERE / "outputs"
     CACHE.mkdir(parents=True, exist_ok=True)
 

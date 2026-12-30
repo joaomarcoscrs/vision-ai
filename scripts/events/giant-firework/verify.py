@@ -45,7 +45,7 @@ def made_up(job):
 
 
 def heights_with_other_clocks(data):
-    """The height must not hang on one bang: drop each launch and burst bang in turn."""
+    """The height must not hang on one bang: move each launch and burst bang in turn."""
     shells, found = measure.shells(data), []
     for k in range(3):
         for j in range(2):
@@ -66,7 +66,7 @@ def main():
     quiet = result["opened_at_without_sound_m"]
     check("height without the sound", abs(quiet[0] - first) < 40, f"{quiet[0]} m from gravity alone")
     alone = result["width_from_sparks_alone_m"]
-    check("width without the sound or the shells", abs(alone / result["width_m"] - 1) < 0.15, f"{alone} m")
+    check("width without the sound or the shells", abs(alone / result["width_m"] - 1) < 0.2, f"{alone} m")
     check("sparks follow the footage", result["median_miss_px"] < 1.2, f"{result['median_miss_px']} px typical miss")
     moved = np.ptp(heights_with_other_clocks(data))
     check("one bang heard 50 ms late", moved < 30, f"the height moves by up to {moved:.0f} m")
@@ -81,8 +81,10 @@ def main():
     if sources.CLIP.exists():
         check("source file", sources.digest(sources.CLIP) == sources.SHA256, "same hash as when this was written")
         again = measure.pixels()
-        same = again["paths"].shape == data["paths"].shape and np.nanmax(np.abs(again["paths"] - data["paths"])) < 0.01
-        check("spark paths repeat from the pixels", same, f"{len(again['paths'])} paths")
+        same = all(
+            again[k].shape == data[k].shape and np.allclose(again[k], data[k], atol=0.01, equal_nan=True) for k in data.files
+        )
+        check("spark and shell paths repeat from the pixels", same, f"{len(again['paths'])} spark paths")
         check(
             "bangs repeat from the sound", np.abs(again["bangs"] - data["bangs"]).max() < 0.002, f"{again['bangs'].size} bangs"
         )

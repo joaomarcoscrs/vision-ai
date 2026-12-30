@@ -13,6 +13,8 @@ import sources
 import track
 
 FADE = 5.7  # seconds after the burst, when the sparks start to go out
+# Focal length, tilt, distance and height to start from when nothing but the sparks is used
+GUESSES = [(900, 0.3, 700, 300), (900, 0.3, 1100, 480), (900, 0.3, 1300, 550), (900, 0.3, 1600, 650), (900, 0.3, 2000, 800)]
 
 
 def pixels():
@@ -32,7 +34,7 @@ def workers():
 
 
 def solve_burst(job):
-    """Shared numbers, sparks and which of them follow the video to within 3 px."""
+    """Shared numbers, sparks, how far each typically is from the video in pixels, and the total cost of the fit."""
     paths, view, spread = job
     start, limits = burst.START.copy(), burst.SPREAD.copy()
     start[:4] = view
@@ -40,7 +42,7 @@ def solve_burst(job):
         limits[:4] = spread
     b = burst.Burst(paths, start, limits)
     g, s = b.solve()
-    return g, s, b.rms(g, s)
+    return g, s, b.rms(g, s), b.total(g, s, np.arange(len(g)))
 
 
 def width(points):
@@ -49,13 +51,13 @@ def width(points):
 
 
 def size(solution, when=FADE):
-    g, s, miss = solution
+    g, s, miss, _ = solution
     return width(burst.fly(g[None], s[miss < 3], np.array([when]))[:, 0])
 
 
 def summarize(data, samples=8, few=160):
     p, covariance, shots = camera.solve(shells(data), data["bangs"])
-    silent = camera.solve(shells(data), data["bangs"], trust_sound=0.02)[2]
+    silent = camera.solve(shells(data), data["bangs"], trust_sound=0)[2]
     rng = np.random.default_rng(7)
     paths = data["paths"]
     some = paths[np.sort(rng.permutation(len(paths))[:few])]
@@ -63,11 +65,12 @@ def summarize(data, samples=8, few=160):
     heights = np.array([camera.predict(q, shells(data))[1][:, 2] for q in rng.multivariate_normal(p, covariance, 400)])
     jobs = [(paths, camera.view(p), None)]
     jobs += [(some, camera.view(q), None) for q in cameras]
-    jobs += [(some, camera.view(p), burst.FREE)]  # the sparks alone, with gravity as the only ruler
+    jobs += [(some, guess, burst.FREE) for guess in GUESSES]  # the sparks alone, with gravity as the only ruler
     with workers() as pool:
         solutions = list(pool.map(solve_burst, jobs))
-    main, sampled, alone = solutions[0], solutions[1:-1], solutions[-1]
-    g, s, miss = main
+    main, sampled = solutions[0], solutions[1 : 1 + samples]
+    alone = min(solutions[1 + samples :], key=lambda x: x[3])
+    g, s, miss, _ = main
     good = miss < 3
     sizes = np.array([size(x) for x in sampled])
     low = burst.fly(g[None], s[good], np.array([FADE]))[:, 0, 1]

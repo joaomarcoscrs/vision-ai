@@ -4,6 +4,7 @@ python scene.py FIRST LAST STEP renders every STEP-th film frame into outputs/ca
 """
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -64,7 +65,9 @@ def land():
     fade = np.clip((1 - np.hypot(x, y)) / 0.45, 0, 1) ** 1.5
     picture = np.dstack([water, (roads * fade).astype("u1"), (255 * fade).astype("u1")])  # blue, green and red
     path = CACHE / "ground.png"
-    cv2.imwrite(str(path), picture[::-1])
+    own = CACHE / f"ground-{os.getpid()}.png"  # several processes make it, so swap it in whole
+    cv2.imwrite(str(own), picture[::-1])
+    own.replace(path)
     m = bpy.data.materials.new("land")
     nodes, links = m.node_tree.nodes, m.node_tree.links
     surface = nodes["Principled BSDF"]
