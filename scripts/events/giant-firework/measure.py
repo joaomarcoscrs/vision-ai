@@ -84,7 +84,7 @@ def summarize(data, samples=8, few=160):
         opened_at_without_sound_m=[round(float(v)) for v in silent[:, 2]],
         distance_m=round(float(shots[0, 1])),
         bang_delay_s=round(float(data["bangs"][0, 1] - sources.seconds(first)), 2),
-        lowest_spark_m=round(float(g[3] - p[3] + np.percentile(low, 1))),
+        height_99_percent_stay_above_m=round(float(g[3] - p[3] + np.percentile(low, 1))),
         sparks=int(good.sum()),
         median_miss_px=round(float(np.median(miss)), 2),
         flying_at_the_camera=round(float((np.cos(s[:, 1]) > 0).mean()), 2),

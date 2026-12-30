@@ -37,7 +37,7 @@ The default run uses the spark paths and bang times saved in [data](data/). It t
 | The same width without the sound or the shells, from the sparks alone | about 750 m, a rougher check |
 | Height of the burst above the launch, first shell | about 440 m, likely 410 to 470 m |
 | The two shells that follow | about 510 and 480 m |
-| The first height without the sound, from gravity alone | 446 m |
+| The first height without the sound, from gravity and the shell's size and weight | 446 m |
 | Distance from the camera to the burst | 1.2 km. The bang arrives 3.4 s after the flash |
 | Height that 99% of the sparks are still above at that moment | about 95 m |
 
@@ -66,7 +66,7 @@ There is no neural network here. It is detection, tracking and physics. We tried
 
 - Whether one spark is in front or behind is an estimate. With made-up fireworks the side is right for more than nine in ten sparks. A typical spark lands about 10 m from its true place when the camera is known, and 15 to 30 m when it is a little off. In the real video only 35% of the sparks come out on the near side, where half would be expected, so some are on the wrong one.
 - The width leaves out the outermost 1% of sparks at each end.
-- On their own the sparks fix the scale only loosely. Different starting guesses give different widths, and the best fit is 17% wider than the main result.
+- On their own the sparks fix the scale only loosely. Five starting guesses give 610 to 890 m, and the best fit is 17% wider than the main result.
 - The camera is assumed not to move, and the air to be 28 °C. Five degrees change the speed of sound by 1%.
 - The heights are above the launch site, which we take to be about 8 m below the camera.
 

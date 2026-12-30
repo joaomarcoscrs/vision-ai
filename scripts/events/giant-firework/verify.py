@@ -64,7 +64,7 @@ def main():
     check("height", 420 <= first <= 460, f"{first} ± {2 * result['opened_at_sd_m'][0]} m above the launch")
     check("below the festival's 600 to 650 m, all three", max(result["opened_at_m"]) < 600, f"{result['opened_at_m']} m")
     quiet = result["opened_at_without_sound_m"]
-    check("height without the sound", abs(quiet[0] - first) < 40, f"{quiet[0]} m from gravity alone")
+    check("height without the sound", abs(quiet[0] - first) < 40, f"{quiet[0]} m from gravity and the drag of the shell")
     alone = result["width_from_sparks_alone_m"]
     check("width without the sound or the shells", abs(alone / result["width_m"] - 1) < 0.2, f"{alone} m")
     check("sparks follow the footage", result["median_miss_px"] < 1.2, f"{result['median_miss_px']} px typical miss")
@@ -82,7 +82,8 @@ def main():
         check("source file", sources.digest(sources.CLIP) == sources.SHA256, "same hash as when this was written")
         again = measure.pixels()
         same = all(
-            again[k].shape == data[k].shape and np.allclose(again[k], data[k], atol=0.01, equal_nan=True) for k in data.files
+            again[k].shape == data[k].shape and np.allclose(again[k], data[k], rtol=0, atol=0.01, equal_nan=True)
+            for k in data.files
         )
         check("spark and shell paths repeat from the pixels", same, f"{len(again['paths'])} spark paths")
         check(
