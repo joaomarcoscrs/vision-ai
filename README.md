@@ -42,3 +42,16 @@ uv run --frozen python run.py
 To render the MP4 as well, run `uv run --frozen --extra blender python run.py --video`. See [the other commands](scripts/events/giant-firework/#reproduce-it).
 
 [![The sparks followed in the footage, the same burst seen from the side and from the inside](scripts/events/giant-firework/preview.jpg)](scripts/events/giant-firework/)
+
+## [No-Look Goal](scripts/sports/no-look-goal/)
+
+Could Messi see the goal? Recover a whole play in 3D from one broadcast camera, find where his head points in every frame and look at the goal from his eyes. It stayed in his field of view and slid from about 25° to about 70° to his right. The [Python walkthrough](scripts/sports/no-look-goal/) recomputes the result offline from saved data.
+
+```sh
+cd scripts/sports/no-look-goal
+uv run --frozen python run.py
+```
+
+To render the MP4 as well, run `uv run --frozen --extra blender python run.py --video`. See [the other commands](scripts/sports/no-look-goal/#reproduce-it).
+
+[![What the models found turning into the 3D scene, his field of view from behind, and the play through his eyes](scripts/sports/no-look-goal/preview.jpg)](scripts/sports/no-look-goal/)
