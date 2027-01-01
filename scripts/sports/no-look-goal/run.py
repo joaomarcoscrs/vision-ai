@@ -20,7 +20,8 @@ SHAPE = (1080, 1348, 351)  # width, height and frames of the replay
 def pixels(clip):
     """Every step from the footage to data/. Needs the clip, Apple silicon and --extra blender."""
     video = cv2.VideoCapture(str(clip))
-    shape = tuple(int(video.get(k)) for k in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT, cv2.CAP_PROP_FRAME_COUNT))
+    shape = [int(video.get(k)) for k in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT)]
+    shape = (*shape, sum(1 for _ in iter(video.grab, False)))  # the frames that decode, whatever the header says
     if shape != SHAPE:
         sys.exit(
             "The marks in follow.py need the replay at %d x %d with %d frames. This file has %d x %d and %d." % (*SHAPE, *shape)
