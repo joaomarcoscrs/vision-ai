@@ -8,16 +8,25 @@ import subprocess
 import sys
 from pathlib import Path
 
+import cv2
+
 import measure
 
 HERE = Path(__file__).parent
 CLIP = "473019214a80bd484826820b55d825b46c4bf784813d98809431ffb9676ef491"
+SHAPE = (1080, 1348, 351)  # width, height and frames of the replay
 
 
 def pixels(clip):
     """Every step from the footage to data/. Needs the clip, Apple silicon and --extra blender."""
+    video = cv2.VideoCapture(str(clip))
+    shape = tuple(int(video.get(k)) for k in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT, cv2.CAP_PROP_FRAME_COUNT))
+    if shape != SHAPE:
+        sys.exit(
+            "The marks in follow.py need the replay at %d x %d with %d frames. This file has %d x %d and %d." % (*SHAPE, *shape)
+        )
     if hashlib.sha256(clip.read_bytes()).hexdigest() != CLIP:
-        print("This is not the exact file we used, so the player numbers in pack.py and the marks in follow.py may not fit.")
+        print("This is not the exact file we used, so the player numbers in pack.py may not fit.")
     (HERE / "local").mkdir(exist_ok=True)
     if clip.resolve() != (HERE / "local" / "clip.mp4").resolve():
         shutil.copy(clip, HERE / "local" / "clip.mp4")

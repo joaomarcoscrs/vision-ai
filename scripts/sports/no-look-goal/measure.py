@@ -34,7 +34,7 @@ def measure(d=None):
 
 
 def smooth(m, sigma=3.0):
-    """Steadier head axes and eyes for drawing. The numbers we quote use the same curve."""
+    """Steadier head axes, eyes and angles. The video smooths the whole run, summary() only the frames we quote."""
     s = lambda v, k=sigma: gaussian_filter1d(v, k, axis=0, mode="nearest")
     ahead, left = s(m["ahead"]), s(m["left"])
     ahead /= np.linalg.norm(ahead, axis=1)[:, None]
@@ -82,9 +82,10 @@ def head(m, f):
 
 def summary():
     raw = measure()
+    use = (raw["frames"] >= FROM) & (raw["frames"] <= TO)
+    raw = {k: v[use] for k, v in raw.items()}  # cut first, so later frames cannot leak into the last angle
     m = smooth(raw)
-    use = (m["frames"] >= FROM) & (m["frames"] <= TO)
-    gap = raw["right"][use, 0] - raw["right_second"][use, 0]
+    gap = raw["right"][:, 0] - raw["right_second"][:, 0]
     at = lambda f: int(np.flatnonzero(m["frames"] == f)[0])
     row = lambda f: {
         "frame": f, "goal_to_his_right": round(float(m["right"][at(f), 0]), 1), "second_model": round(float(m["right_second"][at(f), 0]), 1),
@@ -92,8 +93,8 @@ def summary():
         "distance_m": round(float(np.linalg.norm(m["eyes"][at(f), :2])), 1),
     }  # fmt: skip
     return {
-        "frames": [FROM, TO], "start": row(52), "before_the_strike": row(TO), "largest_angle": round(float(m["right"][use].max()), 1),
-        "smallest_angle": round(float(m["right"][use].min()), 1), "field_of_view_each_side": FIELD,
+        "frames": [FROM, TO], "start": row(52), "before_the_strike": row(TO), "largest_angle": round(float(m["right"].max()), 1),
+        "smallest_angle": round(float(m["right"].min()), 1), "field_of_view_each_side": FIELD,
         "models_median_gap": round(float(np.median(gap)), 1), "models_typical_gap": round(float(np.median(np.abs(gap))), 1),
         "models_90_percent_gap": round(float(np.percentile(np.abs(gap), 90)), 1),
     }  # fmt: skip
